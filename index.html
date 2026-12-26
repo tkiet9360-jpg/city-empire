@@ -39,7 +39,7 @@ for(let x=-20;x<=20;x+=4)for(let z=-20;z<=20;z+=4){if(Math.abs(x)<3||Math.abs(z)
 function tree(x,z,s=1){let t=BABYLON.MeshBuilder.CreateCylinder('tree trunk',{height:.8*s,diameter:.22*s},scene);t.position.set(x,.4*s,z);t.material=trunk;let a=BABYLON.MeshBuilder.CreateSphere('tree crown',{diameter:1.35*s,segments:8},scene);a.position.set(x,1.15*s,z);a.material=leaf;return [t,a]}
 for(let i=-20;i<=20;i+=4){if(Math.abs(i)===4||Math.abs(i)===8||Math.abs(i)===16||Math.abs(i)===20){tree(i,-2.6,.8);tree(i,2.6,.8);tree(-2.6,i,.8);tree(2.6,i,.8)}}
 function building(type,x,z,restore=false){
-if(type==='fountain'||type==='statue'||type==='tower'){
+if(type==='fountain'||type==='statue'||type==='tower'||type==='hotel'||type==='solar'||type==='stadium'){
  const made=[];
  if(type==='fountain'){
   let basin=BABYLON.MeshBuilder.CreateCylinder('crystal basin',{diameter:2.5,height:.35,tessellation:32},scene);basin.position.set(x,.24,z);basin.material=mat('crystal basin','#6fcbd4',.18);made.push(basin);
