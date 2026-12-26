@@ -1,0 +1,20 @@
+name = "city-empire-momo-api"
+main = "src/index.js"
+compatibility_date = "2026-12-26"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "city-empire-wallet"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+MOMO_ENV = "sandbox"
+ALLOWED_ORIGIN = "https://tkiet9360-jpg.github.io"
+PUBLIC_GAME_URL = "https://tkiet9360-jpg.github.io/city-empire/"
+MOMO_PARTNER_NAME = "CITY EMPIRE"
+MOMO_STORE_ID = "CITYEMPIRE"
+# Set secrets with: wrangler secret put MOMO_PARTNER_CODE
+# wrangler secret put MOMO_ACCESS_KEY
+# wrangler secret put MOMO_SECRET_KEY
+# Set MOMO_IPN_URL to https://<worker-domain>/api/momo/ipn
