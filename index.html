@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#09131d"><meta name="description" content="CITY EMPIRE — Build your city, grow your empire.">
+<meta name="theme-color" content="#09131d"><link rel="manifest" href="./manifest.webmanifest"><meta name="description" content="CITY EMPIRE — Build your city, grow your empire.">
 <title>CITY EMPIRE</title>
 <style>
 :root{--bg:#08131d;--panel:rgba(13,27,39,.91);--line:rgba(180,218,231,.15);--gold:#f4c66b;--mint:#76e0bd;--muted:#91a8b6}
@@ -56,7 +56,7 @@ document.getElementById('rotate').onclick=()=>{camera.alpha+=Math.PI/4};document
 document.getElementById('collect').onclick=()=>{let n=0;grid.forEach(c=>{if(c.used)n+=incomes[c.type]||0});if(!n){toast('Hãy xây công trình để tạo thu nhập!');return}cash+=n;rep=Math.min(999,rep+1);update();save(false);toast('Thu được $'+n.toLocaleString('en-US')+'!')};
 document.getElementById('help').onclick=()=>document.getElementById('modal').classList.add('show');document.getElementById('close').onclick=()=>document.getElementById('modal').classList.remove('show');
 load();if(!localStorage.getItem('cityEmpireSeen')){document.getElementById('modal').classList.add('show');localStorage.setItem('cityEmpireSeen','1')}
-let last=Date.now();engine.runRenderLoop(()=>{scene.render();let now=Date.now();if(now-last>60000){let n=0;grid.forEach(c=>{if(c.used)n+=incomes[c.type]||0});cash+=n/60;update();last=now}});window.addEventListener('resize',()=>engine.resize());
+let last=Date.now();engine.runRenderLoop(()=>{scene.render();let now=Date.now();if(now-last>60000){let n=0;grid.forEach(c=>{if(c.used)n+=incomes[c.type]||0});cash+=n/60;update();last=now}});window.addEventListener('resize',()=>engine.resize());if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();
 </script>
 </body></html>
