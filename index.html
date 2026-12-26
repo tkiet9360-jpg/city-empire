@@ -154,9 +154,11 @@ const achievementDefs=[
 ];
 function checkAchievements(){achievementDefs.forEach(a=>{if(!achievements.includes(a.id)&&a.test()){achievements.push(a.id);gems+=a.reward;toast('🏆 Thành tựu: '+a.name+' · +'+a.reward+' 💎')}})}
 function cityStats(){
- let count=0,residents=0,baseRate=0,businesses=0,types=new Set();
- grid.forEach(c=>{if(!c.used)return;count++;types.add(c.type);baseRate+=incomes[c.type]||0;if(c.type==='home')residents+=5;if(c.type==='apartment')residents+=45;if(['shop','office','factory','cafe','bank','mall','hotel'].includes(c.type))businesses++});
- let happiness=cityHappiness();return {count,residents,businesses,types:types.size,happiness,rate:Math.floor(baseRate*(1+upgradeLevel*.2)*(0.8+happiness/250))}
+ let count=0,residents=0,baseRate=0,businesses=0,jobs=0,types=new Set();
+ const jobsByType={shop:12,office:25,factory:35,cafe:10,bank:18,mall:45,hotel:30,port:50};
+ grid.forEach(c=>{if(!c.used)return;count++;types.add(c.type);baseRate+=incomes[c.type]||0;if(c.type==='home')residents+=5;if(c.type==='apartment')residents+=45;if(['shop','office','factory','cafe','bank','mall','hotel','port'].includes(c.type))businesses++;jobs+=jobsByType[c.type]||0});
+ let happiness=cityHappiness(),employment=residents?Math.min(100,Math.round(jobs/residents*100)):0;
+ return {count,residents,businesses,jobs,employment,vacancies:Math.max(0,jobs-residents),happiness,types:types.size,rate:Math.floor(baseRate*(1+upgradeLevel*.2)*(0.8+happiness/250))}
 }
 function renderCityPanel(){
  let s=cityStats();
@@ -164,6 +166,9 @@ function renderCityPanel(){
  '<div class="quest-item"><div class="quest-head"><b>🏗️ Công trình</b><b>'+s.count+'</b></div>'+
  '<div class="quest-head"><b>👨‍👩‍👧‍👦 Dân số ước tính</b><b>'+s.residents.toLocaleString('vi-VN')+'</b></div>'+
  '<div class="quest-head"><b>🏢 Cơ sở kinh doanh</b><b>'+s.businesses+'</b></div>'+
+ '<div class="quest-head"><b>👷 Việc làm</b><b>'+s.jobs.toLocaleString('vi-VN')+'</b></div>'+
+ '<div class="quest-head"><b>📈 Tỷ lệ việc làm / dân số</b><b>'+s.employment+'%</b></div>'+
+ '<div class="quest-head"><b>🧰 Vị trí còn trống</b><b>'+s.vacancies.toLocaleString('vi-VN')+'</b></div>'+
  '<div class="quest-head"><b>🧩 Ngành nghề</b><b>'+s.types+'</b></div>'+
  '<div class="quest-head"><b>😊 Mức sống</b><b>'+s.happiness+'/100</b></div>'+
  '<div class="quest-progress"><i style="width:'+s.happiness+'%"></i></div>'+
