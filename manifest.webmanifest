@@ -1,0 +1,10 @@
+{
+  "name": "CITY EMPIRE",
+  "short_name": "CITY EMPIRE",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#08131d",
+  "theme_color": "#09131d",
+  "description": "Build your city, grow your empire.",
+  "icons": []
+}
