@@ -75,47 +75,127 @@ if(type==='shop'){let awning=box('awning',x,.95,z-d/2-.12,w,.15,.28,mat('awning'
 function posSnap(p){return Math.round(p/4)*4}
 let districtExpanded=false;function expandDistrict(restoring=false){if(districtExpanded)return true;if(!restoring&&gems<300){toast('Cần 300 Diamond để mở rộng quận!');return false}if(!restoring)gems-=300;districtExpanded=true;ground.scaling.set(1,1,1);for(let x=-32;x<=32;x+=4){for(let z=-32;z<=32;z+=4){if(Math.abs(x)<=20&&Math.abs(z)<=20)continue;if(Math.abs(x)<3||Math.abs(z)<3||Math.abs(x)===12||Math.abs(z)===12)continue;const key=x+','+z;if(grid.has(key))continue;box('new district plot',x,-.015,z,3.65,.06,3.65,sidewalk);grid.set(key,{x,z,used:false})}}roadStrip(0,0,68,4);roadStrip(0,0,4,68);roadStrip(-12,0,2.5,68);roadStrip(12,0,2.5,68);roadStrip(0,-12,68,2.5);roadStrip(0,12,68,2.5);update();if(!restoring){save(false);toast('Đã mở rộng quận mới!')}return true}
 scene.onPointerObservable.add(info=>{if(info.type!==BABYLON.PointerEventTypes.POINTERPICK)return;let pick=scene.pick(scene.pointerX,scene.pointerY,m=>m===ground||m.name==='plot');if(!pick||!pick.hit||!pick.pickedPoint)return;let x=posSnap(pick.pickedPoint.x),z=posSnap(pick.pickedPoint.z),cell=grid.get(x+','+z);if(!cell||cell.used){toast('Ô đất này chưa thể xây!');return}const cost={home:2000,shop:5000,office:9000,factory:12000,park:1500,cafe:4000,apartment:14000,bank:18000,mall:22000}[selected];if(cash<cost){toast('Không đủ tiền mặt!');return}cash-=cost;cell.used=true;cell.type=selected;building(selected,x,z);daily.built=(daily.built||0)+1;update();save(false);toast('Đã xây công trình mới!')});
-const incomes={home:65,shop:190,office:310,factory:420,park:12,cafe:150,apartment:360,bank:520,mall:680,fountain:35,statue:55,tower:180,hotel:260,solar:145,stadium:520};function incomeFor(c){return (incomeFor(c))*(1+upgradeLevel*.2)}
-function update(){resetDaily();checkAchievements();document.getElementById('cash').textContent='$ '+Math.floor(cash).toLocaleString('en-US');document.getElementById('gems').textContent=gems;document.getElementById('rep').textContent=rep;let rate=0;grid.forEach(c=>{if(c.used)rate+=incomeFor(c)});const rateEl=document.getElementById('incomeRate');if(rateEl)rateEl.textContent='💹 +$'+rate.toLocaleString('en-US')+' / GIỜ'}
-function toast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1900)}
-function save(show=true){let data={cash,gems,rep,upgradeLevel,achievements,districtExpanded,daily,savedAt:Date.now(),buildings:Array.from(grid.values()).filter(c=>c.used).map(c=>({x:c.x,z:c.z,type:c.type}))};try{localStorage.setItem('cityEmpireSave',JSON.stringify(data));if(show)toast('Đã lưu thành phố trên thiết bị!')}catch(e){toast('Không thể lưu trên thiết bị này')}}
-function load(){let offline=0;try{let d=JSON.parse(localStorage.getItem('cityEmpireSave')||'null');if(!d)return;cash=d.cash??cash;gems=d.gems??gems;rep=d.rep??rep;upgradeLevel=d.upgradeLevel??upgradeLevel;achievements=Array.isArray(d.achievements)?d.achievements:achievements;if(d.daily)daily=d.daily;resetDaily();if(d.districtExpanded)expandDistrict(true);(d.buildings||[]).forEach(b=>{let c=grid.get(b.x+','+b.z);if(c&&!c.used){c.used=true;c.type=b.type;building(b.type,b.x,b.z,true)}});let incomePerHour=0;grid.forEach(c=>{if(c.used)incomePerHour+=incomeFor(c)});let elapsed=Number.isFinite(d.savedAt)?Math.max(0,Date.now()-d.savedAt):0;offline=Math.floor(incomePerHour*Math.min(elapsed,8*60*60*1000)/3600000);cash+=offline;daily.earned=(daily.earned||0)+offline}catch(e){}update();if(offline>0){save(false);toast('Thu nhập khi offline: +$'+offline.toLocaleString('en-US'))}}
-document.querySelectorAll('.build').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.build').forEach(x=>x.classList.remove('active'));b.classList.add('active');selected=b.dataset.type;toast('Đã chọn: '+b.innerText.replace(/\n/g,' '))}));
-document.getElementById('rotate').onclick=()=>{camera.alpha+=Math.PI/4};document.getElementById('zoomIn').onclick=()=>camera.radius=Math.max(camera.lowerRadiusLimit,camera.radius-3);document.getElementById('zoomOut').onclick=()=>camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+3);document.getElementById('save').onclick=()=>save(true);
-document.getElementById('collect').onclick=()=>{let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});if(!n){toast('Hãy xây công trình để tạo thu nhập!');return}cash+=n;daily.collects=(daily.collects||0)+1;daily.earned=(daily.earned||0)+n;rep=Math.min(999,rep+1);update();save(false);toast('Thu được $'+n.toLocaleString('en-US')+'!')};
 
-const payPackages={p20:{amount:20000,gems:200},p50:{amount:50000,gems:550},p100:{amount:100000,gems:1200},p200:{amount:200000,gems:2500},p500:{amount:500000,gems:6500}};let paySelected='p20';let payMemo='CITYEMPIRE-'+Math.random().toString(36).slice(2,8).toUpperCase();function renderPay(){let p=payPackages[paySelected];document.getElementById('payAmount').textContent=p.amount.toLocaleString('vi-VN')+'đ';document.getElementById('payMemo').textContent=payMemo}document.getElementById('topup').onclick=()=>{document.getElementById('payModal').classList.add('show');renderPay()};document.getElementById('closePay').onclick=()=>document.getElementById('payModal').classList.remove('show');document.querySelectorAll('.paypack').forEach(b=>b.onclick=()=>{document.querySelectorAll('.paypack').forEach(x=>x.classList.remove('active'));b.classList.add('active');paySelected=b.dataset.pack;renderPay()});document.getElementById('copyPay').onclick=()=>{let t=payMemo+' | '+payPackages[paySelected].amount;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(()=>toast('Đã sao chép nội dung chuyển khoản')).catch(()=>toast(t));else toast(t)};
-
-document.getElementById('openQuests').onclick=()=>{renderQuests();document.getElementById('questModal').classList.add('show')};document.getElementById('closeQuests').onclick=()=>document.getElementById('questModal').classList.remove('show');document.getElementById('openGemShop').onclick=()=>{document.getElementById('shopGemBalance').textContent=gems;document.getElementById('gemShop').classList.add('show')};document.getElementById('closeGemShop').onclick=()=>document.getElementById('gemShop').classList.remove('show');document.getElementById('expandDistrict').onclick=()=>{if(expandDistrict(false)){document.getElementById('shopGemBalance').textContent=gems}};document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const item=b.dataset.buy;const price={fountain:120,statue:90,tower:250,hotel:300,solar:180,stadium:600,cash5:50,rep10:40}[item];if(gems<price){toast('Không đủ Diamond!');return}if(['fountain','statue','tower','hotel','solar','stadium'].includes(item)){const cell=Array.from(grid.values()).find(c=>!c.used);if(!cell){toast('Đã hết ô đất trống!');return}gems-=price;cell.used=true;cell.type=item;building(item,cell.x,cell.z);daily.built=(daily.built||0)+1;toast('Đã đặt công trình đặc biệt vào thành phố!')}else{gems-=price;if(item==='cash5')cash+=5000;if(item==='rep10')rep=Math.min(999,rep+10);toast('Mua thành công!')}update();save(false);document.getElementById('shopGemBalance').textContent=gems});
-document.getElementById('help').onclick=()=>document.getElementById('modal').classList.add('show');document.getElementById('close').onclick=()=>document.getElementById('modal').classList.remove('show');
-
+const incomes={home:65,shop:190,office:310,factory:420,park:12,cafe:150,apartment:360,bank:520,mall:680,fountain:35,statue:55,tower:180,hotel:260,solar:145,stadium:520};
+function incomeFor(c){return (incomes[c.type]||0)*(1+upgradeLevel*.2)}
+function update(){
+ resetDaily();checkAchievements();
+ document.getElementById('cash').textContent='$ '+Math.floor(cash).toLocaleString('en-US');
+ document.getElementById('gems').textContent=gems;document.getElementById('rep').textContent=rep;
+ let rate=0;grid.forEach(c=>{if(c.used)rate+=incomeFor(c)});
+ const rateEl=document.getElementById('incomeRate');if(rateEl)rateEl.textContent='💹 +$'+Math.floor(rate).toLocaleString('en-US')+' / GIỜ';
+}
+function toast(s){let e=document.getElementById('toast');if(!e)return;e.textContent=s;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1900)}
+function save(show=true){
+ let data={cash,gems,rep,upgradeLevel,achievements,districtExpanded,daily,savedAt:Date.now(),buildings:Array.from(grid.values()).filter(c=>c.used).map(c=>({x:c.x,z:c.z,type:c.type}))};
+ try{localStorage.setItem('cityEmpireSave',JSON.stringify(data));if(show)toast('Đã lưu thành phố trên thiết bị!')}catch(e){toast('Không thể lưu trên thiết bị này')}
+}
+function load(){
+ let offline=0;
+ try{
+  let d=JSON.parse(localStorage.getItem('cityEmpireSave')||'null');
+  if(d){
+   cash=Number.isFinite(d.cash)?d.cash:cash;gems=Number.isFinite(d.gems)?d.gems:gems;rep=Number.isFinite(d.rep)?d.rep:rep;
+   upgradeLevel=Math.max(0,Math.min(10,Number(d.upgradeLevel)||0));
+   achievements=Array.isArray(d.achievements)?d.achievements:[];
+   if(d.daily)daily=d.daily;resetDaily();
+   if(d.districtExpanded)expandDistrict(true);
+   (Array.isArray(d.buildings)?d.buildings:[]).forEach(b=>{let c=grid.get(b.x+','+b.z);if(c&&!c.used&&incomes[b.type]!==undefined){c.used=true;c.type=b.type;building(b.type,b.x,b.z,true)}});
+   let rate=0;grid.forEach(c=>{if(c.used)rate+=incomeFor(c)});
+   let elapsed=Number.isFinite(d.savedAt)?Math.max(0,Date.now()-d.savedAt):0;
+   offline=Math.floor(rate*Math.min(elapsed,8*60*60*1000)/3600000);cash+=offline;daily.earned=(daily.earned||0)+offline;
+  }
+ }catch(e){console.warn('Save load failed',e)}
+ update();if(offline>0){save(false);toast('Thu nhập khi offline: +$'+offline.toLocaleString('en-US'))}
+}
+document.querySelectorAll('.build').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('.build').forEach(x=>x.classList.remove('active'));b.classList.add('active');selected=b.dataset.type;toast('Đã chọn: '+b.innerText.replace(/\n/g,' '))
+}));
+document.getElementById('rotate').onclick=()=>{camera.alpha+=Math.PI/4};
+document.getElementById('zoomIn').onclick=()=>camera.radius=Math.max(camera.lowerRadiusLimit,camera.radius-3);
+document.getElementById('zoomOut').onclick=()=>camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+3);
+document.getElementById('save').onclick=()=>save(true);
+document.getElementById('collect').onclick=()=>{
+ let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});
+ if(!n){toast('Hãy xây công trình để tạo thu nhập!');return}
+ cash+=n;daily.collects=(daily.collects||0)+1;daily.earned=(daily.earned||0)+n;rep=Math.min(999,rep+1);update();save(false);toast('Thu được $'+Math.floor(n).toLocaleString('en-US')+'!')
+};
+const payPackages={p20:{amount:20000,gems:200},p50:{amount:50000,gems:550},p100:{amount:100000,gems:1200},p200:{amount:200000,gems:2500},p500:{amount:500000,gems:6500}};
+let paySelected='p20',payMemo='CITYEMPIRE-'+Math.random().toString(36).slice(2,8).toUpperCase();
+function renderPay(){let p=payPackages[paySelected];document.getElementById('payAmount').textContent=p.amount.toLocaleString('vi-VN')+'đ';document.getElementById('payMemo').textContent=payMemo}
+document.getElementById('topup').onclick=()=>{document.getElementById('payModal').classList.add('show');renderPay()};
+document.getElementById('closePay').onclick=()=>document.getElementById('payModal').classList.remove('show');
+document.querySelectorAll('.paypack').forEach(b=>b.onclick=()=>{document.querySelectorAll('.paypack').forEach(x=>x.classList.remove('active'));b.classList.add('active');paySelected=b.dataset.pack;renderPay()});
+document.getElementById('copyPay').onclick=()=>{let t=payMemo+' | '+payPackages[paySelected].amount;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(()=>toast('Đã sao chép nội dung chuyển khoản')).catch(()=>toast(t));else toast(t)};
+document.getElementById('openQuests').onclick=()=>{renderQuests();document.getElementById('questModal').classList.add('show')};
+document.getElementById('closeQuests').onclick=()=>document.getElementById('questModal').classList.remove('show');
+document.getElementById('openGemShop').onclick=()=>{document.getElementById('shopGemBalance').textContent=gems;document.getElementById('gemShop').classList.add('show')};
+document.getElementById('closeGemShop').onclick=()=>document.getElementById('gemShop').classList.remove('show');
+document.getElementById('expandDistrict').onclick=()=>{if(expandDistrict(false))document.getElementById('shopGemBalance').textContent=gems};
+document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
+ const item=b.dataset.buy,price={fountain:120,statue:90,tower:250,hotel:300,solar:180,stadium:600,cash5:50,rep10:40}[item];
+ if(gems<price){toast('Không đủ Diamond!');return}
+ if(['fountain','statue','tower','hotel','solar','stadium'].includes(item)){
+  const cell=Array.from(grid.values()).find(c=>!c.used);if(!cell){toast('Đã hết ô đất trống!');return}
+  gems-=price;cell.used=true;cell.type=item;building(item,cell.x,cell.z);daily.built=(daily.built||0)+1;toast('Đã đặt công trình đặc biệt vào thành phố!')
+ }else{gems-=price;if(item==='cash5')cash+=5000;if(item==='rep10')rep=Math.min(999,rep+10);toast('Mua thành công!')}
+ update();save(false);document.getElementById('shopGemBalance').textContent=gems;
+});
+document.getElementById('help').onclick=()=>document.getElementById('modal').classList.add('show');
+document.getElementById('close').onclick=()=>document.getElementById('modal').classList.remove('show');
 const achievementDefs=[
-{id:'first5',name:'Thành phố khởi đầu',desc:'Xây 5 công trình',test:()=>grid.size>0&&Array.from(grid.values()).filter(c=>c.used).length>=5,reward:50},
-{id:'builder15',name:'Nhà quy hoạch',desc:'Xây 15 công trình',test:()=>Array.from(grid.values()).filter(c=>c.used).length>=15,reward:100},
-{id:'builder30',name:'Đô thị phồn vinh',desc:'Xây 30 công trình',test:()=>Array.from(grid.values()).filter(c=>c.used).length>=30,reward:200},
-{id:'economy',name:'Cỗ máy kiếm tiền',desc:'Thu nhập cơ bản đạt $1.000 mỗi giờ',test:()=>{let n=0;grid.forEach(c=>{if(c.used)n+=incomes[c.type]||0});return n>=1000},reward:100},
-{id:'diverse',name:'Nền kinh tế đa ngành',desc:'Sở hữu ít nhất 4 loại công trình khác nhau',test:()=>new Set(Array.from(grid.values()).filter(c=>c.used).map(c=>c.type)).size>=4,reward:120}
+ {id:'first5',name:'Thành phố khởi đầu',desc:'Xây 5 công trình',test:()=>Array.from(grid.values()).filter(c=>c.used).length>=5,reward:50},
+ {id:'builder15',name:'Nhà quy hoạch',desc:'Xây 15 công trình',test:()=>Array.from(grid.values()).filter(c=>c.used).length>=15,reward:100},
+ {id:'builder30',name:'Đô thị phồn vinh',desc:'Xây 30 công trình',test:()=>Array.from(grid.values()).filter(c=>c.used).length>=30,reward:200},
+ {id:'economy',name:'Cỗ máy kiếm tiền',desc:'Thu nhập cơ bản đạt $1.000 mỗi giờ',test:()=>{let n=0;grid.forEach(c=>{if(c.used)n+=incomes[c.type]||0});return n>=1000},reward:100},
+ {id:'diverse',name:'Nền kinh tế đa ngành',desc:'Sở hữu ít nhất 4 loại công trình khác nhau',test:()=>new Set(Array.from(grid.values()).filter(c=>c.used).map(c=>c.type)).size>=4,reward:120}
 ];
 function checkAchievements(){achievementDefs.forEach(a=>{if(!achievements.includes(a.id)&&a.test()){achievements.push(a.id);gems+=a.reward;toast('🏆 Thành tựu: '+a.name+' · +'+a.reward+' 💎')}})}
-function cityStats(){let count=0,residents=0,baseRate=0,businesses=0,types=new Set();grid.forEach(c=>{if(!c.used)return;count++;types.add(c.type);baseRate+=incomes[c.type]||0;if(c.type==='home')residents+=5;if(c.type==='apartment')residents+=45;if(['shop','office','factory','cafe','bank','mall','hotel'].includes(c.type))businesses++});return {count,residents,businesses,types:types.size,rate:Math.floor(baseRate*(1+upgradeLevel*.2))}}
-function renderCityPanel(){let s=cityStats();document.getElementById('cityOverview').innerHTML='<div class="quest-item"><div class="quest-head"><b>🏗️ Công trình</b><b>'+s.count+'</b></div><div class="quest-head"><b>👨‍👩‍👧‍👦 Dân số ước tính</b><b>'+s.residents.toLocaleString('vi-VN')+'</b></div><div class="quest-head"><b>🏢 Cơ sở kinh doanh</b><b>'+s.businesses+'</b></div><div class="quest-head"><b>🧩 Ngành nghề</b><b>'+s.types+'</b></div><div class="quest-head"><b>💹 Thu nhập mỗi giờ</b><b>{gems+=5000;localStorage.setItem('cityEmpireQtvGrant5000_v1','1');update();save(false);toast('QTV: Đã cấp 5.000 💎 một lần!')}if(!localStorage.getItem('cityEmpireSeen')){document.getElementById('modal').classList.add('show');localStorage.setItem('cityEmpireSeen','1')}
-let last=Date.now();engine.runRenderLoop(()=>{scene.render();let t=performance.now()/1000;trafficCars.forEach(c=>{c.mesh.position.x=((t*c.speed+c.offset+20)%40)-20});let now=Date.now();if(now-last>=1000){let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});let elapsed=Math.min(Math.max(0,now-last),8*60*60*1000);let gained=n*elapsed/3600000;cash+=gained;daily.earned=(daily.earned||0)+gained;update();save(false);last=now}});window.addEventListener('pagehide',()=>save(false));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){let now=Date.now();let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});let elapsed=Math.min(Math.max(0,now-last),8*60*60*1000);if(elapsed>0){cash+=n*elapsed/3600000;update();save(false);last=now}}});window.addEventListener('resize',()=>engine.resize());if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-})();
-</script>
-</body></html>+s.rate.toLocaleString('en-US')+'</b></div><div class="quest-head"><b>⭐ Cấp hạ tầng</b><b>'+upgradeLevel+'/10</b></div></div>';let cost=Math.floor(5000*Math.pow(1.85,upgradeLevel));document.getElementById('upgradeInfo').textContent='Cấp '+upgradeLevel+' · Tăng +20% thu nhập toàn thành phố mỗi cấp. Giá nâng cấp tiếp theo: {gems+=5000;localStorage.setItem('cityEmpireQtvGrant5000_v1','1');update();save(false);toast('QTV: Đã cấp 5.000 💎 một lần!')}if(!localStorage.getItem('cityEmpireSeen')){document.getElementById('modal').classList.add('show');localStorage.setItem('cityEmpireSeen','1')}
-let last=Date.now();engine.runRenderLoop(()=>{scene.render();let now=Date.now();if(now-last>=1000){let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});let elapsed=Math.min(Math.max(0,now-last),8*60*60*1000);let gained=n*elapsed/3600000;cash+=gained;daily.earned=(daily.earned||0)+gained;update();save(false);last=now}});window.addEventListener('pagehide',()=>save(false));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){let now=Date.now();let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});let elapsed=Math.min(Math.max(0,now-last),8*60*60*1000);if(elapsed>0){cash+=n*elapsed/3600000;update();save(false);last=now}}});window.addEventListener('resize',()=>engine.resize());if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-})();
-</script>
-</body></html>+cost.toLocaleString('en-US')+'.';let b=document.getElementById('upgradeCity');b.disabled=upgradeLevel>=10||cash<cost;b.textContent=upgradeLevel>=10?'Đã đạt cấp tối đa':cash<cost?'Cần thêm tiền':'Nâng cấp · {gems+=5000;localStorage.setItem('cityEmpireQtvGrant5000_v1','1');update();save(false);toast('QTV: Đã cấp 5.000 💎 một lần!')}if(!localStorage.getItem('cityEmpireSeen')){document.getElementById('modal').classList.add('show');localStorage.setItem('cityEmpireSeen','1')}
-let last=Date.now();engine.runRenderLoop(()=>{scene.render();let now=Date.now();if(now-last>=1000){let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});let elapsed=Math.min(Math.max(0,now-last),8*60*60*1000);let gained=n*elapsed/3600000;cash+=gained;daily.earned=(daily.earned||0)+gained;update();save(false);last=now}});window.addEventListener('pagehide',()=>save(false));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){let now=Date.now();let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});let elapsed=Math.min(Math.max(0,now-last),8*60*60*1000);if(elapsed>0){cash+=n*elapsed/3600000;update();save(false);last=now}}});window.addEventListener('resize',()=>engine.resize());if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-})();
-</script>
-</body></html>+cost.toLocaleString('en-US');document.getElementById('achievementList').innerHTML=achievementDefs.map(a=>'<div class="quest-item"><b>'+(achievements.includes(a.id)?'🏆 ':'🔒 ')+a.name+'</b><div><small>'+a.desc+' · Thưởng '+a.reward+' 💎</small></div></div>').join('')}
-document.getElementById('openCityPanel').onclick=()=>{renderCityPanel();document.getElementById('cityPanel').classList.add('show')};document.getElementById('closeCityPanel').onclick=()=>document.getElementById('cityPanel').classList.remove('show');document.getElementById('upgradeCity').onclick=()=>{let cost=Math.floor(5000*Math.pow(1.85,upgradeLevel));if(upgradeLevel>=10||cash<cost){toast('Chưa đủ tiền nâng cấp!');return}cash-=cost;upgradeLevel++;update();save(false);renderCityPanel();toast('Nâng cấp hạ tầng thành công! Thu nhập +20%')};
-const trafficCars=[];const carMats=['#e9c15f','#d66f5e','#72b8c5','#e9ece8'].map((c,i)=>mat('traffic car '+i,c,.35));for(let i=0;i<4;i++){let car=box('city traffic car',-18+i*10,.04,i%2?-.65:.65,1.15,.42,.58,carMats[i]);trafficCars.push({mesh:car,speed:.7+i*.16,offset:i*10})}
-
-load();if(!localStorage.getItem('cityEmpireQtvGrant5000_v1')){gems+=5000;localStorage.setItem('cityEmpireQtvGrant5000_v1','1');update();save(false);toast('QTV: Đã cấp 5.000 💎 một lần!')}if(!localStorage.getItem('cityEmpireSeen')){document.getElementById('modal').classList.add('show');localStorage.setItem('cityEmpireSeen','1')}
-let last=Date.now();engine.runRenderLoop(()=>{scene.render();let now=Date.now();if(now-last>=1000){let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});let elapsed=Math.min(Math.max(0,now-last),8*60*60*1000);let gained=n*elapsed/3600000;cash+=gained;daily.earned=(daily.earned||0)+gained;update();save(false);last=now}});window.addEventListener('pagehide',()=>save(false));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){let now=Date.now();let n=0;grid.forEach(c=>{if(c.used)n+=incomeFor(c)});let elapsed=Math.min(Math.max(0,now-last),8*60*60*1000);if(elapsed>0){cash+=n*elapsed/3600000;update();save(false);last=now}}});window.addEventListener('resize',()=>engine.resize());if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+function cityStats(){
+ let count=0,residents=0,baseRate=0,businesses=0,types=new Set();
+ grid.forEach(c=>{if(!c.used)return;count++;types.add(c.type);baseRate+=incomes[c.type]||0;if(c.type==='home')residents+=5;if(c.type==='apartment')residents+=45;if(['shop','office','factory','cafe','bank','mall','hotel'].includes(c.type))businesses++});
+ return {count,residents,businesses,types:types.size,rate:Math.floor(baseRate*(1+upgradeLevel*.2))}
+}
+function renderCityPanel(){
+ let s=cityStats();
+ document.getElementById('cityOverview').innerHTML=
+ '<div class="quest-item"><div class="quest-head"><b>🏗️ Công trình</b><b>'+s.count+'</b></div>'+
+ '<div class="quest-head"><b>👨‍👩‍👧‍👦 Dân số ước tính</b><b>'+s.residents.toLocaleString('vi-VN')+'</b></div>'+
+ '<div class="quest-head"><b>🏢 Cơ sở kinh doanh</b><b>'+s.businesses+'</b></div>'+
+ '<div class="quest-head"><b>🧩 Ngành nghề</b><b>'+s.types+'</b></div>'+
+ '<div class="quest-head"><b>💹 Thu nhập mỗi giờ</b><b>$'+s.rate.toLocaleString('en-US')+'</b></div>'+
+ '<div class="quest-head"><b>⭐ Cấp hạ tầng</b><b>'+upgradeLevel+'/10</b></div></div>';
+ let cost=Math.floor(5000*Math.pow(1.85,upgradeLevel));
+ document.getElementById('upgradeInfo').textContent='Cấp '+upgradeLevel+' · Tăng +20% thu nhập toàn thành phố mỗi cấp. Giá nâng cấp tiếp theo: $'+cost.toLocaleString('en-US');
+ let b=document.getElementById('upgradeCity');b.disabled=upgradeLevel>=10||cash<cost;b.textContent=upgradeLevel>=10?'Đã đạt cấp tối đa':cash<cost?'Cần thêm tiền':'Nâng cấp · $'+cost.toLocaleString('en-US');
+ document.getElementById('achievementList').innerHTML=achievementDefs.map(a=>'<div class="quest-item"><b>'+(achievements.includes(a.id)?'🏆 ':'🔒 ')+a.name+'</b><div><small>'+a.desc+' · Thưởng '+a.reward+' 💎</small></div></div>').join('');
+}
+document.getElementById('openCityPanel').onclick=()=>{renderCityPanel();document.getElementById('cityPanel').classList.add('show')};
+document.getElementById('closeCityPanel').onclick=()=>document.getElementById('cityPanel').classList.remove('show');
+document.getElementById('upgradeCity').onclick=()=>{
+ let cost=Math.floor(5000*Math.pow(1.85,upgradeLevel));
+ if(upgradeLevel>=10||cash<cost){toast('Chưa đủ tiền nâng cấp!');return}
+ cash-=cost;upgradeLevel++;update();save(false);renderCityPanel();toast('Nâng cấp hạ tầng thành công! Thu nhập +20%')
+};
+const trafficCars=[];
+const carMats=['#e9c15f','#d66f5e','#72b8c5','#e9ece8'].map((c,i)=>mat('traffic car '+i,c,.35));
+for(let i=0;i<4;i++){let car=box('city traffic car',-18+i*10,.04,i%2?-.65:.65,1.15,.42,.58,carMats[i]);trafficCars.push({mesh:car,speed:.7+i*.16,offset:i*10})}
+load();
+if(!localStorage.getItem('cityEmpireSeen')){document.getElementById('modal').classList.add('show');localStorage.setItem('cityEmpireSeen','1')}
+let last=Date.now();
+engine.runRenderLoop(()=>{
+ scene.render();let t=performance.now()/1000;trafficCars.forEach(c=>{c.mesh.position.x=((t*c.speed+c.offset+20)%40)-20});
+ let now=Date.now();if(now-last>=1000){
+  let rate=0;grid.forEach(c=>{if(c.used)rate+=incomeFor(c)});
+  let elapsed=Math.max(0,now-last),gained=rate*elapsed/3600000;
+  if(gained>0){cash+=gained;daily.earned=(daily.earned||0)+gained;update();save(false)}
+  last=now;
+ }
+});
+window.addEventListener('pagehide',()=>save(false));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){let now=Date.now(),rate=0;grid.forEach(c=>{if(c.used)rate+=incomeFor(c)});let elapsed=Math.min(Math.max(0,now-last),8*60*60*1000);if(elapsed>0){let gained=rate*elapsed/3600000;cash+=gained;daily.earned=(daily.earned||0)+gained;update();save(false)}last=now}});
+window.addEventListener('resize',()=>engine.resize());
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();
 </script>
 </body></html>
