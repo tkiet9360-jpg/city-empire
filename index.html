@@ -79,7 +79,7 @@ scene.onPointerObservable.add(info=>{if(info.type!==BABYLON.PointerEventTypes.PO
 
 const incomes={home:65,shop:190,office:310,factory:420,park:12,cafe:150,apartment:360,bank:520,mall:680,road:0,fountain:35,statue:55,tower:180,hotel:260,solar:145,stadium:520,power:240,waterworks:180,hospital:210,school:160,port:780};
 function cityHappiness(){let parks=0,services=0,factories=0,houses=0;grid.forEach(c=>{if(!c.used)return;if(c.type==='park')parks++;if(['power','waterworks','hospital','school'].includes(c.type))services++;if(c.type==='factory')factories++;if(['home','apartment'].includes(c.type))houses++});return Math.max(25,Math.min(100,50+parks*4+services*7-factories*3+(houses>0?3:0)))}
-function incomeFor(c){let lv=buildingLevels[c.x+','+c.z]||0;let tech=1+(researchLevels.commerce||0)*.05+(researchLevels.industry||0)*.05+(researchLevels.green||0)*.04+(researchLevels.logistics||0)*.03;let ev=Date.now()<(eventEndsAt||0)?(eventBonus||1):1;let life=0.8+cityHappiness()/250;return (incomes[c.type]||0)*(1+upgradeLevel*.2)*(1+lv*.18)*tech*ev*life}
+function marketDemand(){let businesses=0,ports=0,types=new Set();grid.forEach(c=>{if(!c.used)return;if(['shop','office','factory','cafe','bank','mall','hotel','port'].includes(c.type))businesses++;if(c.type==='port')ports++;types.add(c.type)});return Math.max(35,Math.min(100,50+businesses*3+ports*7+types.size*2))}\nfunction incomeFor(c){let lv=buildingLevels[c.x+','+c.z]||0;let tech=1+(researchLevels.commerce||0)*.05+(researchLevels.industry||0)*.05+(researchLevels.green||0)*.04+(researchLevels.logistics||0)*.03;let ev=Date.now()<(eventEndsAt||0)?(eventBonus||1):1;let life=0.8+cityHappiness()/250;let demand=0.9+marketDemand()/500;return (incomes[c.type]||0)*(1+upgradeLevel*.2)*(1+lv*.18)*tech*ev*life*demand}
 function update(){
  resetDaily();checkAchievements();
  document.getElementById('cash').textContent='$ '+Math.floor(cash).toLocaleString('en-US');
@@ -154,11 +154,12 @@ const achievementDefs=[
 ];
 function checkAchievements(){achievementDefs.forEach(a=>{if(!achievements.includes(a.id)&&a.test()){achievements.push(a.id);gems+=a.reward;toast('🏆 Thành tựu: '+a.name+' · +'+a.reward+' 💎')}})}
 function cityStats(){
- let count=0,residents=0,baseRate=0,businesses=0,jobs=0,types=new Set();
+ let count=0,residents=0,businesses=0,jobs=0,types=new Set();
  const jobsByType={shop:12,office:25,factory:35,cafe:10,bank:18,mall:45,hotel:30,port:50};
- grid.forEach(c=>{if(!c.used)return;count++;types.add(c.type);baseRate+=incomes[c.type]||0;if(c.type==='home')residents+=5;if(c.type==='apartment')residents+=45;if(['shop','office','factory','cafe','bank','mall','hotel','port'].includes(c.type))businesses++;jobs+=jobsByType[c.type]||0});
- let happiness=cityHappiness(),employment=residents?Math.min(100,Math.round(jobs/residents*100)):0;
- return {count,residents,businesses,jobs,employment,vacancies:Math.max(0,jobs-residents),happiness,types:types.size,rate:Math.floor(baseRate*(1+upgradeLevel*.2)*(0.8+happiness/250))}
+ grid.forEach(c=>{if(!c.used)return;count++;types.add(c.type);if(c.type==='home')residents+=5;if(c.type==='apartment')residents+=45;if(['shop','office','factory','cafe','bank','mall','hotel','port'].includes(c.type))businesses++;jobs+=jobsByType[c.type]||0});
+ let happiness=cityHappiness(),employment=residents?Math.min(100,Math.round(jobs/residents*100)):0,rate=0;
+ grid.forEach(c=>{if(c.used)rate+=incomeFor(c)});
+ return {count,residents,businesses,jobs,employment,vacancies:Math.max(0,jobs-residents),happiness,demand:marketDemand(),types:types.size,rate:Math.floor(rate)}
 }
 function renderCityPanel(){
  let s=cityStats();
@@ -172,6 +173,8 @@ function renderCityPanel(){
  '<div class="quest-head"><b>🧩 Ngành nghề</b><b>'+s.types+'</b></div>'+
  '<div class="quest-head"><b>😊 Mức sống</b><b>'+s.happiness+'/100</b></div>'+
  '<div class="quest-progress"><i style="width:'+s.happiness+'%"></i></div>'+
+ '<div class="quest-head"><b>📊 Nhu cầu thị trường</b><b>'+s.demand+'/100</b></div>'+
+ '<div class="quest-progress"><i style="width:'+s.demand+'%"></i></div>'+
  '<div class="quest-head"><b>💹 Thu nhập mỗi giờ</b><b>$'+s.rate.toLocaleString('en-US')+'</b></div>'+
  '<div class="quest-head"><b>⭐ Cấp hạ tầng</b><b>'+upgradeLevel+'/10</b></div></div>';
  let cost=Math.floor(5000*Math.pow(1.85,upgradeLevel));
@@ -189,7 +192,7 @@ document.getElementById('upgradeCity').onclick=()=>{
 const trafficCars=[];
 const carMats=['#e9c15f','#d66f5e','#72b8c5','#e9ece8'].map((c,i)=>mat('traffic car '+i,c,.35));
 for(let i=0;i<4;i++){let car=box('city traffic car',-18+i*10,.04,i%2?-.65:.65,1.15,.42,.58,carMats[i]);trafficCars.push({mesh:car,speed:.7+i*.16,offset:i*10})}
-window.CITY_EMPIRE_API={get grid(){return grid},get cash(){return cash},set cash(v){cash=v},get gems(){return gems},set gems(v){gems=v},get rep(){return rep},set rep(v){rep=v},get buildingLevels(){return buildingLevels},get researchLevels(){return researchLevels},get claimedContracts(){return claimedContracts},set claimedContracts(v){claimedContracts=v},get eventEndsAt(){return eventEndsAt},set eventEndsAt(v){eventEndsAt=v},get eventBonus(){return eventBonus},set eventBonus(v){eventBonus=v},get eventName(){return eventName},set eventName(v){eventName=v},get incomes(){return incomes},get happiness(){return cityHappiness()},incomeFor,update,save,toast};
+window.CITY_EMPIRE_API={get grid(){return grid},get cash(){return cash},set cash(v){cash=v},get gems(){return gems},set gems(v){gems=v},get rep(){return rep},set rep(v){rep=v},get buildingLevels(){return buildingLevels},get researchLevels(){return researchLevels},get claimedContracts(){return claimedContracts},set claimedContracts(v){claimedContracts=v},get eventEndsAt(){return eventEndsAt},set eventEndsAt(v){eventEndsAt=v},get eventBonus(){return eventBonus},set eventBonus(v){eventBonus=v},get eventName(){return eventName},set eventName(v){eventName=v},get incomes(){return incomes},get happiness(){return cityHappiness()},get demand(){return marketDemand()},incomeFor,update,save,toast};
 load();
 if(!localStorage.getItem('cityEmpireSeen')){document.getElementById('modal').classList.add('show');localStorage.setItem('cityEmpireSeen','1')}
 let last=Date.now();
